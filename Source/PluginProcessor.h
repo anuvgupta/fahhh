@@ -2,6 +2,7 @@
 
 #include "DemoPiano.h"
 #include "DemoPlayer.h"
+#include "PeakLimiter.h"
 #include "SampleVoice.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -99,6 +100,7 @@ private:
     juce::File demoFile;
     std::atomic<bool> demoMode { false };
     juce::MidiBuffer demoPianoMidi;
+    PeakLimiter demoLimiter;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FahhhAudioProcessor)
 };

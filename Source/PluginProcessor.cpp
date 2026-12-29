@@ -236,6 +236,7 @@ void FahhhAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     synth.setCurrentPlaybackSampleRate (sampleRate);
     demo.prepare (sampleRate);
     demoPiano.prepare (sampleRate, samplesPerBlock);
+    demoLimiter.prepare (sampleRate);
     keyboardState.reset();
 
     gain.reset (sampleRate, 0.02);
@@ -265,6 +266,10 @@ void FahhhAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
 
     gain.setTargetValue (juce::Decibels::decibelsToGain (gainDecibels->load()));
     gain.applyGain (buffer, numSamples);
+
+    // A demo song stacks far more notes than hands can play, and their peaks would clip.
+    if (demoMode)
+        demoLimiter.process (buffer, numSamples);
 }
 
 juce::AudioProcessorEditor* FahhhAudioProcessor::createEditor()

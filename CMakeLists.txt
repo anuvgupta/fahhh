@@ -44,6 +44,7 @@ target_sources(Fahhh
         Source/DemoPiano.cpp
         Source/DemoPlayer.cpp
         Source/DemoRoll.cpp
+        Source/PeakLimiter.cpp
         Source/PluginEditor.cpp
         Source/PluginProcessor.cpp
         Source/SampleVoice.cpp)
