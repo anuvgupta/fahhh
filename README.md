@@ -14,6 +14,19 @@ A pitched sampler instrument for macOS, built with JUCE 9. It opens with the FAH
 
 A loaded sample is saved with the project by file path, so the file must stay where it was. If it is missing, the plugin falls back to the default clip.
 
+## Demo mode
+
+The Demo switch opens a piano roll above the keyboard and plays a MIDI file through the plugin, with the notes falling onto the keys they play.
+
+- Load a song with "Load MIDI..." or by dropping a `.mid` file on the window, then press Play. Rewind goes back to the start, and the bar under the buttons jumps to any point in the song.
+- The speed slider plays the song from 0.25x to 4x without changing the file. Double-click it to go back to 1x.
+- Every track plays the loaded sample, and each track gets its own colour. The keyboard shows its whole range, MIDI notes 24 to 108; notes outside it still sound but aren't drawn.
+- Range sets the notes the sample plays between. Notes outside it move in by whole octaves, because a sample sounds wrong far from its root. It starts at MIDI notes 57 to 84 and can't be narrower than an octave.
+- Piano sets the level of a built-in synthesised piano that plays the song as written under the sample. While it is up, the roll shows the written notes dimmed behind the sample's notes.
+- Playback runs on its own clock, not the host's transport.
+
+The song is saved with the project by file path, like a loaded sample, along with the speed, range and piano level. No song is bundled.
+
 ## Building
 
 Requires Xcode, CMake 3.22 or later and Ninja.
