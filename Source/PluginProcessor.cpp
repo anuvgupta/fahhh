@@ -9,6 +9,12 @@
 namespace
 {
 const juce::Identifier sampleFileProperty { "sampleFile" };
+const juce::Identifier demoFileProperty { "demoFile" };
+const juce::Identifier demoModeProperty { "demoMode" };
+const juce::Identifier demoSpeedProperty { "demoSpeed" };
+const juce::Identifier demoPianoLevelProperty { "demoPianoLevel" };
+const juce::Identifier demoLowestNoteProperty { "demoLowestNote" };
+const juce::Identifier demoHighestNoteProperty { "demoHighestNote" };
 
 /** The bundled clip's shout is heard as a B, checked by ear against a guitar. */
 constexpr float defaultRootNote = 71.0f;
@@ -170,6 +176,45 @@ juce::String FahhhAudioProcessor::getSampleFileWildcard() const
     return formats.getWildcardForAllFormats();
 }
 
+bool FahhhAudioProcessor::loadDemoFile (const juce::File& file)
+{
+    juce::FileInputStream stream (file);
+
+    if (! stream.openedOk())
+        return false;
+
+    auto song = DemoSong::read (stream);
+
+    if (song == nullptr)
+        return false;
+
+    demo.setPlaying (false);
+    demo.setSong (std::move (song));
+
+    {
+        const juce::ScopedLock lock (demoInfoLock);
+        demoFile = file;
+    }
+
+    demoChanges.sendChangeMessage();
+    return true;
+}
+
+juce::String FahhhAudioProcessor::getDemoName() const
+{
+    const juce::ScopedLock lock (demoInfoLock);
+    return demoFile.getFileNameWithoutExtension();
+}
+
+void FahhhAudioProcessor::setDemoMode (bool shouldBeInDemoMode)
+{
+    if (! shouldBeInDemoMode)
+        demo.setPlaying (false);
+
+    demoMode = shouldBeInDemoMode;
+    demoChanges.sendChangeMessage();
+}
+
 void FahhhAudioProcessor::setMpeMode (bool shouldUseMpe)
 {
     mpeMode = shouldUseMpe;
@@ -186,9 +231,11 @@ void FahhhAudioProcessor::setMpeMode (bool shouldUseMpe)
     synth.setZoneLayout (layout);
 }
 
-void FahhhAudioProcessor::prepareToPlay (double sampleRate, int)
+void FahhhAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     synth.setCurrentPlaybackSampleRate (sampleRate);
+    demo.prepare (sampleRate);
+    demoPiano.prepare (sampleRate, samplesPerBlock);
     keyboardState.reset();
 
     gain.reset (sampleRate, 0.02);
@@ -210,8 +257,11 @@ void FahhhAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
         setMpeMode (shouldUseMpe);
 
     buffer.clear();
+    demoPianoMidi.clear();
+    demo.process (midiMessages, demoPianoMidi, numSamples);
     keyboardState.processNextMidiBuffer (midiMessages, 0, numSamples, true);
     synth.renderNextBlock (buffer, midiMessages, 0, numSamples);
+    demoPiano.render (buffer, demoPianoMidi, numSamples);
 
     gain.setTargetValue (juce::Decibels::decibelsToGain (gainDecibels->load()));
     gain.applyGain (buffer, numSamples);
@@ -231,6 +281,17 @@ void FahhhAudioProcessor::getStateInformation (juce::MemoryBlock& destination)
         state.setProperty (sampleFileProperty, sampleFile.getFullPathName(), nullptr);
     }
 
+    {
+        const juce::ScopedLock lock (demoInfoLock);
+        state.setProperty (demoFileProperty, demoFile.getFullPathName(), nullptr);
+    }
+
+    state.setProperty (demoModeProperty, demoMode.load(), nullptr);
+    state.setProperty (demoSpeedProperty, demo.getSpeed(), nullptr);
+    state.setProperty (demoPianoLevelProperty, demoPiano.getLevel(), nullptr);
+    state.setProperty (demoLowestNoteProperty, demo.getLowestSamplerNote(), nullptr);
+    state.setProperty (demoHighestNoteProperty, demo.getHighestSamplerNote(), nullptr);
+
     if (const auto xml = state.createXml())
         copyXmlToBinary (*xml, destination);
 }
@@ -248,6 +309,16 @@ void FahhhAudioProcessor::setStateInformation (const void* data, int sizeInBytes
 
     if (path.isEmpty() || ! loadSampleFile (juce::File (path)))
         restoreDefaultSample();
+
+    if (const auto demoPath = parameters.state.getProperty (demoFileProperty).toString(); demoPath.isNotEmpty())
+        loadDemoFile (juce::File (demoPath));
+
+    const auto& state = parameters.state;
+    demo.setSpeed (state.getProperty (demoSpeedProperty, demo.getSpeed()));
+    demoPiano.setLevel (state.getProperty (demoPianoLevelProperty, demoPiano.getLevel()));
+    demo.setSamplerRange (state.getProperty (demoLowestNoteProperty, demo.getLowestSamplerNote()),
+                          state.getProperty (demoHighestNoteProperty, demo.getHighestSamplerNote()));
+    setDemoMode (parameters.state.getProperty (demoModeProperty, false));
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

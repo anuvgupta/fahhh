@@ -1,5 +1,7 @@
 #pragma once
 
+#include "DemoPiano.h"
+#include "DemoPlayer.h"
 #include "SampleVoice.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -48,11 +50,27 @@ public:
 
     juce::String getSampleFileWildcard() const;
 
+    /** Replaces the demo song with a MIDI file and stops playback. Returns false if the file can't be read. */
+    bool loadDemoFile (const juce::File&);
+
+    /** The name of the loaded demo song, or an empty string when there is none. */
+    juce::String getDemoName() const;
+
+    /** Demo mode shows the piano roll and its transport. Leaving it stops playback. */
+    void setDemoMode (bool shouldBeInDemoMode);
+    bool isDemoMode() const                                 { return demoMode; }
+
     juce::AudioProcessorValueTreeState parameters;
     juce::MidiKeyboardState keyboardState;
 
     /** Notifies listeners on the message thread whenever the loaded sample changes. */
     juce::ChangeBroadcaster sampleChanges;
+
+    DemoPlayer demo;
+    DemoPiano demoPiano;
+
+    /** Notifies listeners on the message thread whenever the demo song or demo mode changes. */
+    juce::ChangeBroadcaster demoChanges;
 
 private:
     static constexpr int numVoices = 16;
@@ -76,6 +94,11 @@ private:
     juce::CriticalSection sampleInfoLock;
     juce::String sampleName;
     juce::File sampleFile;
+
+    juce::CriticalSection demoInfoLock;
+    juce::File demoFile;
+    std::atomic<bool> demoMode { false };
+    juce::MidiBuffer demoPianoMidi;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FahhhAudioProcessor)
 };
