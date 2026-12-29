@@ -41,6 +41,9 @@ juce_add_plugin(Fahhh
 
 target_sources(Fahhh
     PRIVATE
+        Source/DemoPiano.cpp
+        Source/DemoPlayer.cpp
+        Source/DemoRoll.cpp
         Source/PluginEditor.cpp
         Source/PluginProcessor.cpp
         Source/SampleVoice.cpp)
